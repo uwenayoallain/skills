@@ -5,8 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Agent skills that turn working habits into rules every session follows. They
-work in Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, and
-any other agent that reads the [Agent Skills](https://agentskills.io) format.
+work in Claude Code, Codex, Cursor, Gemini CLI, Antigravity, OpenCode, GitHub
+Copilot, Windsurf, Cline, and any other agent that reads the
+[Agent Skills](https://agentskills.io) format.
 
 | Skill | What it does |
 | --- | --- |
@@ -39,8 +40,8 @@ curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.s
 
 | | Skill | Rule in every session | Measured timing |
 | --- | :-: | :-: | :-: |
-| `npx skills add` | yes | after `install.sh --no-skills` | |
-| `install.sh` | yes | yes | |
+| `npx skills add` | yes | after `install.sh --no-skills` | - |
+| `install.sh` | yes | yes | - |
 | Claude Code plugin | yes | yes | yes |
 
 ## slowness-check
@@ -72,14 +73,17 @@ you run them:
 
 ```console
 $ curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.sh | bash -s -- --no-skills
+
+==> Always-on rules
 Attaching the slowness-check rule:
   Claude Code          attached               ~/.claude/CLAUDE.md
   Codex                attached               ~/.codex/AGENTS.md
   Gemini CLI           attached               ~/.gemini/GEMINI.md
+  Antigravity          same file              ~/.gemini/GEMINI.md (shared with Gemini CLI)
 ```
 
-`install.sh` passes `--dry-run`, `--check`, `--remove`, `--agent`, and `--file`
-through to `attach.sh`. From a clone of this repository, run
+`install.sh` passes `--dry-run`, `--check`, `--remove`, `--list`, `--agent`,
+and `--file` through to `attach.sh`. From a clone of this repository, run
 `bash always-on/slowness-check/attach.sh` directly:
 
 | Command | Result |
@@ -97,23 +101,37 @@ The rule sits between `<!-- slowness-check:start -->` and
 is between them. It writes through symlinks, so it is safe when your config
 lives in a dotfiles repository, and it attaches once when two agents share a
 file. Read [attach.sh](always-on/slowness-check/attach.sh) before you run it:
-it is 300 lines of bash with no network access.
+it is plain bash with no network access.
 
-Supported files:
+Supported agents and global instruction files:
 
-| Agent | Global instruction file |
-| --- | --- |
-| Claude Code | `~/.claude/CLAUDE.md` |
-| Codex | `~/.codex/AGENTS.md` |
-| Gemini CLI | `~/.gemini/GEMINI.md` |
-| OpenCode | `~/.config/opencode/AGENTS.md` |
-| GitHub Copilot CLI | `~/.copilot/copilot-instructions.md` |
-| Amp | `~/.config/amp/AGENTS.md` |
-| Windsurf | `~/.codeium/windsurf/memories/global_rules.md` |
-| Qwen Code | `~/.qwen/QWEN.md` |
+| Agent | `--agent` | Global instruction file |
+| --- | --- | --- |
+| Claude Code | `claude` | `~/.claude/CLAUDE.md` |
+| Codex | `codex` | `~/.codex/AGENTS.md` |
+| Gemini CLI | `gemini` | `~/.gemini/GEMINI.md` |
+| Antigravity | `antigravity` | `~/.gemini/GEMINI.md` |
+| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md` |
+| GitHub Copilot CLI | `copilot` | `~/.copilot/copilot-instructions.md` |
+| Amp | `amp` | `~/.config/amp/AGENTS.md` |
+| Windsurf | `windsurf` | `~/.codeium/windsurf/memories/global_rules.md` |
+| Cline | `cline` | `~/Documents/Cline/Rules/slowness-check.md` (or `~/.cline/rules/slowness-check.md`) |
+| Roo Code | `roo` | `~/.roo/rules/slowness-check.md` |
+| Kilo Code | `kilo` | `~/.config/kilo/AGENTS.md` |
+| Kiro | `kiro` | `~/.kiro/steering/slowness-check.md` |
+| Factory Droid | `droid` | `~/.factory/AGENTS.md` |
+| Goose | `goose` | `~/.config/goose/.goosehints` |
+| Pi | `pi` | `~/.pi/agent/AGENTS.md` |
+| OpenClaw | `openclaw` | `~/.openclaw/workspace/AGENTS.md` |
+| Qwen Code | `qwen` | `~/.qwen/QWEN.md` |
 
-Cursor keeps its global rules in the app. Paste
-[rule.md](always-on/slowness-check/rule.md) into Settings > Rules.
+`attach.sh` respects `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME`,
+`OPENCODE_CONFIG_DIR`, `COPILOT_HOME`, `PI_CODING_AGENT_DIR`, `KIRO_HOME`, and
+`XDG_CONFIG_HOME` when set.
+
+Cursor keeps its global User Rules in the app. Paste
+[rule.md](always-on/slowness-check/rule.md) into Settings > Rules. For any
+other agent that reads a markdown instruction file, pass `--file <path>`.
 
 ### Measured timing in Claude Code
 

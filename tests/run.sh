@@ -57,7 +57,8 @@ contains() {
 new_home() {
     HOME="$(mktemp -d "$WORK/home.XXXXXX")"
     export HOME
-    unset CLAUDE_CONFIG_DIR CODEX_HOME XDG_CONFIG_HOME
+    unset CLAUDE_CONFIG_DIR CODEX_HOME GEMINI_CLI_HOME XDG_CONFIG_HOME \
+        OPENCODE_CONFIG_DIR COPILOT_HOME PI_CODING_AGENT_DIR KIRO_HOME
 }
 
 count() {
@@ -135,6 +136,43 @@ check_not "--agent rejects unknown names" bash "$ATTACH" --agent nope
 check_not "rejects unknown options" bash "$ATTACH" --nope
 check "--list works" bash "$ATTACH" --list
 check "--help works" bash "$ATTACH" --help
+
+new_home
+mkdir -p "$HOME/.gemini/antigravity" "$HOME/.roo" "$HOME/.factory" "$HOME/.pi/agent" "$HOME/.config/goose" "$HOME/.config/kilo" "$HOME/.kiro" "$HOME/.openclaw/workspace" "$HOME/.cline"
+out="$(bash "$ATTACH")"
+contains "shares GEMINI.md between Gemini CLI and Antigravity" "$out" "shared with Gemini CLI"
+equals "writes GEMINI.md once for Gemini CLI and Antigravity" "$(count 'slowness-check:start' "$HOME/.gemini/GEMINI.md")" "1"
+check "attaches to Roo Code" grep -qF 'slowness-check:start' "$HOME/.roo/rules/slowness-check.md"
+check "attaches to Factory Droid" grep -qF 'slowness-check:start' "$HOME/.factory/AGENTS.md"
+check "attaches to Pi" grep -qF 'slowness-check:start' "$HOME/.pi/agent/AGENTS.md"
+check "attaches to Goose" grep -qF 'slowness-check:start' "$HOME/.config/goose/.goosehints"
+check "attaches to Kilo Code" grep -qF 'slowness-check:start' "$HOME/.config/kilo/AGENTS.md"
+check "attaches to Kiro" grep -qF 'slowness-check:start' "$HOME/.kiro/steering/slowness-check.md"
+check "attaches to OpenClaw" grep -qF 'slowness-check:start' "$HOME/.openclaw/workspace/AGENTS.md"
+check "attaches to Cline fallback directory" grep -qF 'slowness-check:start' "$HOME/.cline/rules/slowness-check.md"
+bash "$ATTACH" --remove >/dev/null
+check_not "removes empty dedicated Roo rule file" test -e "$HOME/.roo/rules/slowness-check.md"
+check_not "removes empty dedicated Kiro rule file" test -e "$HOME/.kiro/steering/slowness-check.md"
+check_not "removes empty dedicated Cline rule file" test -e "$HOME/.cline/rules/slowness-check.md"
+
+new_home
+mkdir -p "$HOME/Documents/Cline"
+bash "$ATTACH" >/dev/null
+check "prefers ~/Documents/Cline/Rules when present" grep -qF 'slowness-check:start' "$HOME/Documents/Cline/Rules/slowness-check.md"
+printf '\n# Keep this note\n' >> "$HOME/Documents/Cline/Rules/slowness-check.md"
+bash "$ATTACH" --remove >/dev/null
+check "keeps dedicated rule file when user text remains" grep -qF 'Keep this note' "$HOME/Documents/Cline/Rules/slowness-check.md"
+
+new_home
+GEMINI_CLI_HOME="$HOME/custom-gemini" COPILOT_HOME="$HOME/custom-copilot" \
+    OPENCODE_CONFIG_DIR="$HOME/custom-opencode" PI_CODING_AGENT_DIR="$HOME/custom-pi" \
+    KIRO_HOME="$HOME/custom-kiro" \
+    bash "$ATTACH" --agent gemini,copilot,opencode,pi,kiro >/dev/null
+check "honours GEMINI_CLI_HOME" grep -qF 'slowness-check:start' "$HOME/custom-gemini/.gemini/GEMINI.md"
+check "honours COPILOT_HOME" grep -qF 'slowness-check:start' "$HOME/custom-copilot/copilot-instructions.md"
+check "honours OPENCODE_CONFIG_DIR" grep -qF 'slowness-check:start' "$HOME/custom-opencode/AGENTS.md"
+check "honours PI_CODING_AGENT_DIR" grep -qF 'slowness-check:start' "$HOME/custom-pi/AGENTS.md"
+check "honours KIRO_HOME" grep -qF 'slowness-check:start' "$HOME/custom-kiro/steering/slowness-check.md"
 
 echo "slow-tool-hook.sh"
 
@@ -216,6 +254,10 @@ equals "--remove takes the rule out" "$(count 'slowness-check' "$HOME/.claude/CL
 check_not "--check fails once removed" bash "$INSTALL" --check
 check_not "rejects unknown options" bash "$INSTALL" --nope
 check "--help works" bash "$INSTALL" --help
+contains "--help works when piped on stdin" "$(bash -s -- --help < "$INSTALL")" "One-step install"
+contains "--list forwards to attach.sh" "$(bash "$INSTALL" --list)" "antigravity"
+bash "$INSTALL" --no-skills --agent=codex >/dev/null
+check "--agent=value forwards to attach.sh" grep -qF 'slowness-check:start' "$HOME/.codex/AGENTS.md"
 
 echo "skill files"
 
@@ -237,6 +279,16 @@ for skill in "$ROOT"/skills/*/; do
 done
 
 check_not "no em dashes in the repository" grep -rIl --exclude-dir=.git "$(printf '\342\200\224')" "$ROOT"
+
+echo "docs and manifest"
+
+while IFS= read -r id; do
+    check "README documents agent '$id'" grep -qF "| \`$id\` |" "$ROOT/README.md"
+done < <(bash "$ATTACH" --list | awk '{print $1}')
+
+if command -v jq >/dev/null 2>&1; then
+    check "marketplace.json is valid JSON" jq empty "$ROOT/.claude-plugin/marketplace.json"
+fi
 
 printf '\n%d passed, %d failed\n' "$PASSED" "$FAILED"
 [ "$FAILED" -eq 0 ]

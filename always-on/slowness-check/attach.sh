@@ -28,12 +28,28 @@ DRY_RUN=false
 ONLY_AGENTS=""
 EXTRA_FILES=()
 SEEN=()
+SEEN_LABELS=()
 SAME_AS=""
+SAME_LABEL=""
 PROBLEMS=0
 TARGETS=0
 
 usage() {
-    sed -n '3,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+Attach the slowness-check rule to global agent instruction files.
+
+The rule text lives in rule.md, next to this script. It is written between
+two marker comments, so it can be updated or removed later without touching
+the rest of the file. It is safe to run any number of times.
+
+  attach.sh                    attach to every agent found on this machine
+  attach.sh --check            show where the rule is attached
+  attach.sh --dry-run          show what would change, write nothing
+  attach.sh --remove           remove the rule
+  attach.sh --agent claude,codex
+  attach.sh --file ~/path/to/RULES.md
+  attach.sh --list             show the supported agents and their files
+EOF
 }
 
 die() {
@@ -45,15 +61,39 @@ die() {
 agent_table() {
     local claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
     local codex_dir="${CODEX_HOME:-$HOME/.codex}"
+    local gemini_dir="${GEMINI_CLI_HOME:-$HOME}/.gemini"
     local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+    local opencode_dir="${OPENCODE_CONFIG_DIR:-$config_dir/opencode}"
+    local copilot_dir="${COPILOT_HOME:-$HOME/.copilot}"
+    local pi_dir="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+    local kiro_dir="${KIRO_HOME:-$HOME/.kiro}"
+    local cline_dir="$HOME/Documents/Cline"
+    local cline_file="$HOME/Documents/Cline/Rules/slowness-check.md"
+    if [ ! -d "$cline_dir" ] && [ -d "$HOME/.cline" ]; then
+        cline_dir="$HOME/.cline"
+        cline_file="$HOME/.cline/rules/slowness-check.md"
+    fi
+    local agy_dir="$HOME/.gemini/antigravity"
+    if [ ! -d "$agy_dir" ] && [ -d "$HOME/.gemini/config" ]; then
+        agy_dir="$HOME/.gemini/config"
+    fi
     printf '%s\n' \
         "claude|Claude Code|$claude_dir|$claude_dir/CLAUDE.md" \
         "codex|Codex|$codex_dir|$codex_dir/AGENTS.md" \
-        "gemini|Gemini CLI|$HOME/.gemini|$HOME/.gemini/GEMINI.md" \
-        "opencode|OpenCode|$config_dir/opencode|$config_dir/opencode/AGENTS.md" \
-        "copilot|GitHub Copilot CLI|$HOME/.copilot|$HOME/.copilot/copilot-instructions.md" \
+        "gemini|Gemini CLI|$gemini_dir|$gemini_dir/GEMINI.md" \
+        "antigravity|Antigravity|$agy_dir|$HOME/.gemini/GEMINI.md" \
+        "opencode|OpenCode|$opencode_dir|$opencode_dir/AGENTS.md" \
+        "copilot|GitHub Copilot CLI|$copilot_dir|$copilot_dir/copilot-instructions.md" \
         "amp|Amp|$config_dir/amp|$config_dir/amp/AGENTS.md" \
         "windsurf|Windsurf|$HOME/.codeium/windsurf|$HOME/.codeium/windsurf/memories/global_rules.md" \
+        "cline|Cline|$cline_dir|$cline_file" \
+        "roo|Roo Code|$HOME/.roo|$HOME/.roo/rules/slowness-check.md" \
+        "kilo|Kilo Code|$config_dir/kilo|$config_dir/kilo/AGENTS.md" \
+        "kiro|Kiro|$kiro_dir|$kiro_dir/steering/slowness-check.md" \
+        "droid|Factory Droid|$HOME/.factory|$HOME/.factory/AGENTS.md" \
+        "goose|Goose|$config_dir/goose|$config_dir/goose/.goosehints" \
+        "pi|Pi|$pi_dir|$pi_dir/AGENTS.md" \
+        "openclaw|OpenClaw|$HOME/.openclaw/workspace|$HOME/.openclaw/workspace/AGENTS.md" \
         "qwen|Qwen Code|$HOME/.qwen|$HOME/.qwen/QWEN.md"
 }
 
@@ -130,27 +170,37 @@ write_through() {
 }
 
 already_seen() {
-    local file="$1" other
+    local file="$1" i=0 other
     SAME_AS=""
-    for other in "${SEEN[@]}"; do
+    SAME_LABEL=""
+    while [ "$i" -lt "${#SEEN[@]}" ]; do
+        other="${SEEN[$i]}"
         if [ "$file" = "$other" ] || { [ -e "$file" ] && [ "$file" -ef "$other" ]; }; then
             SAME_AS="$other"
+            SAME_LABEL="${SEEN_LABELS[$i]}"
             return 0
         fi
+        i=$((i + 1))
     done
     return 1
 }
 
 handle_target() {
-    local label="$1" file="$2" shown state
+    local label="$1" file="$2" shown state same_shown
     shown="$(display_path "$file")"
     TARGETS=$((TARGETS + 1))
 
     if already_seen "$file"; then
-        report "$label" "same file" "$shown is $(display_path "$SAME_AS")"
+        same_shown="$(display_path "$SAME_AS")"
+        if [ "$shown" = "$same_shown" ]; then
+            report "$label" "same file" "$shown (shared with $SAME_LABEL)"
+        else
+            report "$label" "same file" "$shown is $same_shown"
+        fi
         return 0
     fi
     SEEN+=("$file")
+    SEEN_LABELS+=("$label")
 
     state="$(block_state "$file")"
     if [ "$state" = broken ]; then
@@ -198,7 +248,11 @@ handle_target() {
                 report "$label" "would be removed" "$shown"
             else
                 without_block "$file" > "$TMP_OUT"
-                write_through "$TMP_OUT" "$file"
+                if [ ! -s "$TMP_OUT" ] && [ ! -L "$file" ] && [ "$(basename "$file")" = "slowness-check.md" ]; then
+                    rm -f "$file"
+                else
+                    write_through "$TMP_OUT" "$file"
+                fi
                 report "$label" "removed" "$shown"
             fi
             ;;
@@ -232,7 +286,7 @@ while [ $# -gt 0 ]; do
         --file=*) EXTRA_FILES+=("${1#*=}") ;;
         --list)
             agent_table | while IFS='|' read -r id label _ file; do
-                printf '  %-10s %-20s %s\n' "$id" "$label" "$(display_path "$file")"
+                printf '  %-13s %-20s %s\n' "$id" "$label" "$(display_path "$file")"
             done
             exit 0
             ;;

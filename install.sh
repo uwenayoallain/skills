@@ -12,9 +12,10 @@
 # Options (pass them after `bash -s --` when piping from curl):
 #   --no-skills      skip step 1, only attach the rules
 #   --no-attach      skip step 2, only install the skills
-#   --dry-run        show what step 2 would change, write nothing
+#   --dry-run, -n    show what step 2 would change, write nothing
 #   --check          show where the rules are attached, write nothing
 #   --remove         take the rules out again, write nothing else
+#   --list           show the supported agents and their files
 #   --agent <ids>    limit step 2 to these agents, for example claude,codex
 #   --file <path>    attach to another instruction file
 
@@ -26,27 +27,59 @@ RULES="slowness-check"
 
 INSTALL_SKILLS=true
 ATTACH=true
+LIST_ONLY=false
 ATTACH_ARGS=()
+
+usage() {
+    cat <<'EOF'
+One-step install for https://github.com/uwenayoallain/skills
+
+  curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.sh | bash
+
+1. Installs the skills for the agents on this machine (npx skills add -g).
+2. Attaches the always-on rules to each agent's global instruction file.
+   This step is the only one that edits your agent config, and it only runs
+   because you ran this script. The skills never do it on their own.
+
+Options (pass them after `bash -s --` when piping from curl):
+  --no-skills      skip step 1, only attach the rules
+  --no-attach      skip step 2, only install the skills
+  --dry-run, -n    show what step 2 would change, write nothing
+  --check          show where the rules are attached, write nothing
+  --remove         take the rules out again, write nothing else
+  --list           show the supported agents and their files
+  --agent <ids>    limit step 2 to these agents, for example claude,codex
+  --file <path>    attach to another instruction file
+EOF
+}
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-skills) INSTALL_SKILLS=false ;;
         --no-attach) ATTACH=false ;;
-        --dry-run | --check | --remove)
+        --dry-run | -n | --check | --remove | --detach)
             INSTALL_SKILLS=false
             ATTACH_ARGS+=("$1")
             ;;
-        --agent | --file)
+        --list)
+            INSTALL_SKILLS=false
+            LIST_ONLY=true
+            ATTACH_ARGS+=("$1")
+            ;;
+        --agent | -a | --file | -f)
             [ $# -ge 2 ] || { echo "install.sh: $1 needs a value" >&2; exit 2; }
             ATTACH_ARGS+=("$1" "$2")
             shift
             ;;
+        --agent=* | --file=*)
+            ATTACH_ARGS+=("$1")
+            ;;
         -h | --help)
-            sed -n '3,19p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'
+            usage
             exit 0
             ;;
         *)
-            echo "install.sh: unknown option '$1'" >&2
+            echo "install.sh: unknown option '$1' (try --help)" >&2
             exit 2
             ;;
     esac
@@ -70,7 +103,7 @@ fi
 
 [ "$ATTACH" = true ] || exit 0
 
-step "Always-on rules"
+[ "$LIST_ONLY" = true ] || step "Always-on rules"
 
 # A clone of the repository has the files next to this script. Piped from
 # curl, there is no clone, so the two files each rule needs are fetched.
@@ -92,9 +125,11 @@ for rule in $RULES; do
     bash "$attach" "${ATTACH_ARGS[@]}" || status=$?
 done
 
-case " ${ATTACH_ARGS[*]} " in
-    *" --remove "* | *" --check "* | *" --dry-run "*) ;;
-    *) printf '\nDone. Undo with:\n  curl -fsSL %s/install.sh | bash -s -- --remove\n' "$RAW" ;;
-esac
+if [ "$status" -eq 0 ] && [ "$LIST_ONLY" = false ]; then
+    case " ${ATTACH_ARGS[*]} " in
+        *" --remove "* | *" --detach "* | *" --check "* | *" --dry-run "* | *" -n "*) ;;
+        *) printf '\nDone. Undo with:\n  curl -fsSL %s/install.sh | bash -s -- --remove\n' "$RAW" ;;
+    esac
+fi
 
 exit "$status"
