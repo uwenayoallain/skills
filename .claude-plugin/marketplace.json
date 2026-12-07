@@ -1,0 +1,62 @@
+{
+  "name": "uwenayoallain",
+  "description": "Agent skills that turn working habits into rules every session follows",
+  "owner": {
+    "name": "Alain Pacifique UWENAYO",
+    "url": "https://uwe.rw"
+  },
+  "plugins": [
+    {
+      "name": "slowness-check",
+      "source": "./",
+      "description": "Flags slow commands, endpoints, queries, builds, and tests with the measured time, the likely cause, and a concrete fix. Adds the rule to every session and reports the duration of shell commands that run long.",
+      "author": {
+        "name": "Alain Pacifique UWENAYO",
+        "url": "https://uwe.rw"
+      },
+      "homepage": "https://github.com/uwenayoallain/skills#slowness-check",
+      "repository": "https://github.com/uwenayoallain/skills",
+      "license": "MIT",
+      "keywords": ["performance", "slow", "latency", "profiling", "feedback"],
+      "category": "productivity",
+      "skills": ["./skills/slowness-check"],
+      "hooks": {
+        "SessionStart": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/session-rule.sh\"",
+                "timeout": 5
+              }
+            ]
+          }
+        ],
+        "PostToolUse": [
+          {
+            "matcher": "Bash|PowerShell",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/slow-tool-hook.sh\"",
+                "timeout": 5
+              }
+            ]
+          }
+        ],
+        "PostToolUseFailure": [
+          {
+            "matcher": "Bash|PowerShell",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/slow-tool-hook.sh\"",
+                "timeout": 5
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
