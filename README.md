@@ -1,6 +1,6 @@
 # skills
 
-[![skills.sh](https://skills.sh/b/uwenayoallain/skills)](https://skills.sh/uwenayoallain/skills)
+[![skills.sh](https://img.shields.io/badge/skills.sh-uwenayoallain%2Fskills-black)](https://skills.sh/uwenayoallain/skills)
 [![test](https://github.com/uwenayoallain/skills/actions/workflows/test.yml/badge.svg)](https://github.com/uwenayoallain/skills/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
