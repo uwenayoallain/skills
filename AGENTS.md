@@ -6,8 +6,11 @@ as Claude Code plugins from the marketplace file in this repository.
 ## Layout
 
 ```
-skills/<name>/SKILL.md     The skill. The directory name is the skill name
-skills/<name>/scripts/     Scripts the skill runs. They ship with the skill
+skills/<name>/SKILL.md     The skill. The directory name is the skill name.
+                           Guidance only: no scripts ship in this directory
+always-on/<name>/          Opt-in parts the user runs: rule.md, the attach.sh
+                           that writes it into agent config, and the Claude
+                           Code hook scripts
 .claude-plugin/marketplace.json
                            One plugin entry per skill, all with source "./"
 install.sh                 Installs the skills, then runs each attach script
@@ -30,6 +33,20 @@ repository holds many plugins without copying files.
 4. Add the skill to the table in `README.md`.
 5. If Claude Code should get it as a plugin, add a marketplace entry.
 6. Add tests to `tests/run.sh` for any script.
+
+## Keep skills clean for security audits
+
+skills.sh audits every skill directory (Snyk, Socket, Gen). A skill that
+tells the agent to edit global instruction files, or ships a script that does,
+is reported as a critical prompt injection, because it makes a standing change
+to the agent beyond the task at hand. So:
+
+- A skill directory holds `SKILL.md` and reference files. No scripts.
+- `SKILL.md` never tells the agent to install, attach, or persist anything in
+  agent config, and does not mention the always-on setup at all.
+- Anything persistent lives in `always-on/<name>/` and is documented in
+  `README.md` as a command the user runs by choice.
+- `tests/run.sh` enforces the first two points for every skill.
 
 ## Style
 

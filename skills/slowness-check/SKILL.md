@@ -1,10 +1,10 @@
 ---
 name: slowness-check
-description: Flag slow paths instead of silently waiting through them. Use whenever a command, endpoint, script, query, build, test, install, or pipeline step you just ran took noticeably longer than it should (a cold API hit taking seconds, sequential network calls, a missing cache, an unexpectedly slow build), even when performance is not the task at hand. Reports the measured time, the likely cause, and a concrete fix. Also use when asked to install, attach, or remove the always-on slowness rule in the global agent config.
+description: Flag slow paths instead of silently waiting through them. Use whenever a command, endpoint, script, query, build, test, install, or pipeline step you just ran took noticeably longer than it should (a cold API hit taking seconds, sequential network calls, a missing cache, an unexpectedly slow build), even when performance is not the task at hand. Reports the measured time, the likely cause, and a concrete fix.
 license: MIT
 metadata:
   author: uwenayoallain
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Slowness check
@@ -89,38 +89,6 @@ of a long summary. Three lines are enough:
 
 ## Delegated agents
 
-When you hand work to a subagent, put this rule in its brief, and pass on any
-slow path it reports. When you are the subagent, include slow paths in your
-final report, because the user will not see your tool calls.
-
-## Make it always-on
-
-A skill loads only when it is triggered. To apply the rule in every session,
-attach it to the global instruction file of each agent on the machine. Run the
-script from this skill's directory:
-
-```bash
-bash scripts/attach.sh             # attach to every agent found on this machine
-bash scripts/attach.sh --check     # show where it is attached
-bash scripts/attach.sh --dry-run   # show what would change
-bash scripts/attach.sh --remove    # take it out again
-bash scripts/attach.sh --agent claude,codex
-bash scripts/attach.sh --file ~/path/to/RULES.md
-```
-
-The script writes `rule.md` between `<!-- slowness-check:start -->` and
-`<!-- slowness-check:end -->` markers. It is safe to run again, it writes
-through symlinks, and it never changes text outside the markers. It covers
-Claude Code, Codex, Gemini CLI, OpenCode, GitHub Copilot CLI, Amp, Windsurf,
-and Qwen Code. Use `--file` for any other instruction file.
-
-- When the user asks to install, set up, attach, or update the slowness check,
-  run the script and tell them which files changed.
-- When the user asks to remove it, run it with `--remove`.
-- Do not edit a global config file unless the user asked for it. If this skill
-  triggered and `--check` shows the rule is not attached, say once that it can
-  be attached, and continue.
-
-In Claude Code, the `slowness-check` plugin from the same repository does this
-without editing any file. It adds the rule at session start and tells you the
-measured duration of every shell command that ran longer than 10 seconds.
+When you hand work to a subagent, ask it to report any slow path it hits, and
+pass those reports on to the user. When you are the subagent, include slow
+paths in your final report, because the user will not see your tool calls.

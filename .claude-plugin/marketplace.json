@@ -26,7 +26,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/session-rule.sh\"",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/always-on/slowness-check/session-rule.sh\"",
                 "timeout": 5
               }
             ]
@@ -38,7 +38,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/slow-tool-hook.sh\"",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/always-on/slowness-check/slow-tool-hook.sh\"",
                 "timeout": 5
               }
             ]
@@ -50,7 +50,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/slowness-check/scripts/slow-tool-hook.sh\"",
+                "command": "sh \"${CLAUDE_PLUGIN_ROOT}/always-on/slowness-check/slow-tool-hook.sh\"",
                 "timeout": 5
               }
             ]

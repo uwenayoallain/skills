@@ -2,9 +2,9 @@
 #
 # Attach the slowness-check rule to global agent instruction files.
 #
-# The rule text lives in ../rule.md. This script writes it between two marker
-# comments, so it can be updated or removed later without touching the rest of
-# the file. It is safe to run any number of times.
+# The rule text lives in rule.md, next to this script. It is written between
+# two marker comments, so it can be updated or removed later without touching
+# the rest of the file. It is safe to run any number of times.
 #
 #   attach.sh                    attach to every agent found on this machine
 #   attach.sh --check            show where the rule is attached
@@ -17,10 +17,10 @@
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RULE_FILE="${SLOWNESS_CHECK_RULE_FILE:-$SCRIPT_DIR/../rule.md}"
+RULE_FILE="${SLOWNESS_CHECK_RULE_FILE:-$SCRIPT_DIR/rule.md}"
 
 START_MARK="<!-- slowness-check:start"
-START_LINE="<!-- slowness-check:start (managed block, change it with scripts/attach.sh) -->"
+START_LINE="<!-- slowness-check:start (managed block, change it with attach.sh from uwenayoallain/skills) -->"
 END_LINE="<!-- slowness-check:end -->"
 
 MODE="attach"

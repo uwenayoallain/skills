@@ -6,7 +6,7 @@
 # nothing when attach.sh already put the rule in the global CLAUDE.md, so the
 # rule is never loaded twice.
 
-dir=$(cd "$(dirname "$0")/.." && pwd) || exit 0
+dir=$(cd "$(dirname "$0")" && pwd) || exit 0
 global="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"
 
 if [ -f "$global" ] && grep -qF '<!-- slowness-check:start' "$global"; then

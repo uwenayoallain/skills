@@ -23,7 +23,8 @@ npx skills add uwenayoallain/skills -g
 ```
 
 **Any agent, always-on.** This installs the skills and also attaches the rule
-to each agent's global instruction file, so it applies in every session:
+to each agent's global instruction file, so it applies in every session. It is
+opt-in: nothing edits your agent config unless you run this yourself.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.sh | bash
@@ -38,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.s
 
 | | Skill | Rule in every session | Measured timing |
 | --- | :-: | :-: | :-: |
-| `npx skills add` | yes | after `attach.sh` | |
+| `npx skills add` | yes | after `install.sh --no-skills` | |
 | `install.sh` | yes | yes | |
 | Claude Code plugin | yes | yes | yes |
 
@@ -62,15 +63,24 @@ subagents. See [SKILL.md](skills/slowness-check/SKILL.md).
 
 A skill loads only when the agent decides it applies. The rule is short, so it
 is better kept in the global instruction file, where every session reads it.
-`attach.sh` puts it there:
+
+This part is separate from the skill on purpose. The skill itself is guidance
+only: it ships no scripts and never asks the agent to change its own
+configuration. The rule and the script that attaches it live in
+[always-on/slowness-check](always-on/slowness-check), and they run only when
+you run them:
 
 ```console
-$ bash ~/.agents/skills/slowness-check/scripts/attach.sh
+$ curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.sh | bash -s -- --no-skills
 Attaching the slowness-check rule:
   Claude Code          attached               ~/.claude/CLAUDE.md
   Codex                attached               ~/.codex/AGENTS.md
   Gemini CLI           attached               ~/.gemini/GEMINI.md
 ```
+
+`install.sh` passes `--dry-run`, `--check`, `--remove`, `--agent`, and `--file`
+through to `attach.sh`. From a clone of this repository, run
+`bash always-on/slowness-check/attach.sh` directly:
 
 | Command | Result |
 | --- | --- |
@@ -86,7 +96,8 @@ The rule sits between `<!-- slowness-check:start -->` and
 `<!-- slowness-check:end -->` markers, and the script only ever changes what
 is between them. It writes through symlinks, so it is safe when your config
 lives in a dotfiles repository, and it attaches once when two agents share a
-file. You can also ask the agent: "attach the slowness check".
+file. Read [attach.sh](always-on/slowness-check/attach.sh) before you run it:
+it is 300 lines of bash with no network access.
 
 Supported files:
 
@@ -102,7 +113,7 @@ Supported files:
 | Qwen Code | `~/.qwen/QWEN.md` |
 
 Cursor keeps its global rules in the app. Paste
-[rule.md](skills/slowness-check/rule.md) into Settings > Rules.
+[rule.md](always-on/slowness-check/rule.md) into Settings > Rules.
 
 ### Measured timing in Claude Code
 
@@ -119,7 +130,7 @@ Set `SLOWNESS_CHECK_THRESHOLD_MS` to change the 10 second threshold.
 ### Uninstall
 
 ```bash
-bash ~/.agents/skills/slowness-check/scripts/attach.sh --remove
+curl -fsSL https://raw.githubusercontent.com/uwenayoallain/skills/main/install.sh | bash -s -- --remove
 npx skills remove slowness-check -g
 ```
 
@@ -135,7 +146,8 @@ npx skills add . --list     # check what the skills CLI finds
 
 To add a skill, create `skills/<name>/SKILL.md`, add a row to the table at the
 top, and add an entry to `.claude-plugin/marketplace.json` if it should also
-be a Claude Code plugin. [AGENTS.md](AGENTS.md) has the conventions.
+be a Claude Code plugin. Scripts and hooks go in `always-on/<name>/`, never in
+the skill directory. [AGENTS.md](AGENTS.md) has the conventions.
 
 ## License
 

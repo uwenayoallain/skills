@@ -6,18 +6,23 @@
 #
 # 1. Installs the skills for the agents on this machine (npx skills add -g).
 # 2. Attaches the always-on rules to each agent's global instruction file.
+#    This step is the only one that edits your agent config, and it only runs
+#    because you ran this script. The skills never do it on their own.
 #
-# Options:
+# Options (pass them after `bash -s --` when piping from curl):
 #   --no-skills      skip step 1, only attach the rules
 #   --no-attach      skip step 2, only install the skills
 #   --dry-run        show what step 2 would change, write nothing
+#   --check          show where the rules are attached, write nothing
+#   --remove         take the rules out again, write nothing else
 #   --agent <ids>    limit step 2 to these agents, for example claude,codex
+#   --file <path>    attach to another instruction file
 
 set -eo pipefail
 
 REPO="uwenayoallain/skills"
 RAW="https://raw.githubusercontent.com/$REPO/main"
-SKILL="slowness-check"
+RULES="slowness-check"
 
 INSTALL_SKILLS=true
 ATTACH=true
@@ -27,17 +32,17 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --no-skills) INSTALL_SKILLS=false ;;
         --no-attach) ATTACH=false ;;
-        --dry-run)
+        --dry-run | --check | --remove)
             INSTALL_SKILLS=false
-            ATTACH_ARGS+=("--dry-run")
+            ATTACH_ARGS+=("$1")
             ;;
-        --agent)
-            [ $# -ge 2 ] || { echo "install.sh: --agent needs a value" >&2; exit 2; }
-            ATTACH_ARGS+=("--agent" "$2")
+        --agent | --file)
+            [ $# -ge 2 ] || { echo "install.sh: $1 needs a value" >&2; exit 2; }
+            ATTACH_ARGS+=("$1" "$2")
             shift
             ;;
         -h | --help)
-            sed -n '3,14p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'
+            sed -n '3,19p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -65,30 +70,31 @@ fi
 
 [ "$ATTACH" = true ] || exit 0
 
-step "Attaching the always-on rule"
+step "Always-on rules"
 
-attach=""
-for candidate in \
-    "$(dirname "${BASH_SOURCE[0]:-.}")/skills/$SKILL/scripts/attach.sh" \
-    "$HOME/.agents/skills/$SKILL/scripts/attach.sh" \
-    "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/$SKILL/scripts/attach.sh"; do
-    if [ -f "$candidate" ] && [ -f "$(dirname "$candidate")/../rule.md" ]; then
-        attach="$candidate"
-        break
+# A clone of the repository has the files next to this script. Piped from
+# curl, there is no clone, so the two files each rule needs are fetched.
+here="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || true)"
+tmp=""
+trap '[ -z "$tmp" ] || rm -rf "$tmp"' EXIT
+
+status=0
+for rule in $RULES; do
+    attach="$here/always-on/$rule/attach.sh"
+    if [ ! -f "$attach" ] || [ ! -f "$here/always-on/$rule/rule.md" ]; then
+        command -v curl >/dev/null 2>&1 || { echo "install.sh: curl is required" >&2; exit 1; }
+        [ -n "$tmp" ] || tmp="$(mktemp -d)"
+        mkdir -p "$tmp/$rule"
+        curl -fsSL "$RAW/always-on/$rule/rule.md" -o "$tmp/$rule/rule.md"
+        curl -fsSL "$RAW/always-on/$rule/attach.sh" -o "$tmp/$rule/attach.sh"
+        attach="$tmp/$rule/attach.sh"
     fi
+    bash "$attach" "${ATTACH_ARGS[@]}" || status=$?
 done
 
-# No installed copy: fetch the two files the script needs.
-if [ -z "$attach" ]; then
-    command -v curl >/dev/null 2>&1 || { echo "install.sh: curl is required" >&2; exit 1; }
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "$tmp"' EXIT
-    mkdir -p "$tmp/scripts"
-    curl -fsSL "$RAW/skills/$SKILL/rule.md" -o "$tmp/rule.md"
-    curl -fsSL "$RAW/skills/$SKILL/scripts/attach.sh" -o "$tmp/scripts/attach.sh"
-    attach="$tmp/scripts/attach.sh"
-fi
+case " ${ATTACH_ARGS[*]} " in
+    *" --remove "* | *" --check "* | *" --dry-run "*) ;;
+    *) printf '\nDone. Undo with:\n  curl -fsSL %s/install.sh | bash -s -- --remove\n' "$RAW" ;;
+esac
 
-bash "$attach" "${ATTACH_ARGS[@]}"
-
-printf '\nDone. Undo with: bash %s --remove\n' "$attach"
+exit "$status"

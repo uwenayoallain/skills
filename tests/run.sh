@@ -7,10 +7,11 @@
 set -o pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SKILL_DIR="$ROOT/skills/slowness-check"
-ATTACH="$SKILL_DIR/scripts/attach.sh"
-HOOK="$SKILL_DIR/scripts/slow-tool-hook.sh"
-SESSION="$SKILL_DIR/scripts/session-rule.sh"
+ALWAYS_ON="$ROOT/always-on/slowness-check"
+ATTACH="$ALWAYS_ON/attach.sh"
+HOOK="$ALWAYS_ON/slow-tool-hook.sh"
+SESSION="$ALWAYS_ON/session-rule.sh"
+INSTALL="$ROOT/install.sh"
 
 PASSED=0
 FAILED=0
@@ -200,6 +201,22 @@ mkdir -p "$HOME/.claude"
 bash "$ATTACH" --agent claude >/dev/null
 equals "prints nothing once the rule is attached" "$(sh "$SESSION")" ""
 
+echo "install.sh"
+
+new_home
+mkdir -p "$HOME/.claude"
+out="$(bash "$INSTALL" --dry-run)"
+contains "dry run reports what would change" "$out" "would be attached"
+check_not "dry run writes nothing" test -e "$HOME/.claude/CLAUDE.md"
+bash "$INSTALL" --no-skills >/dev/null
+check "--no-skills attaches the rule" grep -qF 'slowness-check:start' "$HOME/.claude/CLAUDE.md"
+check "--check passes once attached" bash "$INSTALL" --check
+bash "$INSTALL" --remove >/dev/null
+equals "--remove takes the rule out" "$(count 'slowness-check' "$HOME/.claude/CLAUDE.md")" "0"
+check_not "--check fails once removed" bash "$INSTALL" --check
+check_not "rejects unknown options" bash "$INSTALL" --nope
+check "--help works" bash "$INSTALL" --help
+
 echo "skill files"
 
 for skill in "$ROOT"/skills/*/; do
@@ -212,6 +229,11 @@ for skill in "$ROOT"/skills/*/; do
     check "$name has a description" test -n "$description"
     check "$name description fits in 1024 characters" test "${#description}" -le 1024
     check "$name SKILL.md stays under 500 lines" test "$(wc -l < "$file")" -lt 500
+    # A skill is guidance only. Anything that changes an agent's standing
+    # configuration belongs in always-on/, where the user runs it by choice.
+    equals "$name ships no scripts" "$(find "$skill" -type f \( -name '*.sh' -o -name '*.py' -o -name '*.js' \) | wc -l | tr -d ' ')" "0"
+    check_not "$name does not tell the agent to edit agent config" \
+        grep -rIlE 'attach\.sh|install\.sh|CLAUDE\.md|AGENTS\.md|GEMINI\.md|instruction file|always-on|every session' "$skill"
 done
 
 check_not "no em dashes in the repository" grep -rIl --exclude-dir=.git "$(printf '\342\200\224')" "$ROOT"

@@ -19,4 +19,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: shellcheck install.sh tests/run.sh skills/*/scripts/*.sh
+      - run: shellcheck install.sh tests/run.sh always-on/*/*.sh
